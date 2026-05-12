@@ -4,193 +4,196 @@ Solo-dev SDLC. Each phase is independently shippable and testable.
 
 ---
 
-## Phase 0 — Project Bootstrap
+## Phase 0 — Project Bootstrap ✅
 
 **Goal:** Runnable skeleton, all services connected.
 
-### Tasks
-- [ ] `pyproject.toml` — deps: fastapi, uvicorn, sqlalchemy[asyncio], asyncpg, alembic, redis, pydantic-settings, qrcode[pil], slowapi, pytest, httpx, pytest-asyncio, ruff
-- [ ] `docker-compose.yml` — services: `api`, `postgres`, `redis`
-- [ ] `docker/Dockerfile` — multi-stage: builder + runtime
-- [ ] `app/core/config.py` — `pydantic-settings` reads from `.env`
-- [ ] `app/core/database.py` — async SQLAlchemy engine + `get_db` dependency
-- [ ] `app/core/redis.py` — async Redis client (singleton via lifespan)
-- [ ] `app/main.py` — FastAPI app, lifespan (open/close DB pool + Redis)
-- [ ] `GET /health` endpoint → `{"status": "ok", "db": true, "redis": true}`
-- [ ] `alembic init` + first empty migration
+### Done
+- [x] `pyproject.toml` — deps với `uv`, `[dependency-groups].dev`
+- [x] `docker-compose.yml` — services: `api`, `postgres:16`, `redis:7` với healthchecks
+- [x] `docker/Dockerfile` — `FROM uv:python3.12-bookworm-slim`, `uv sync --frozen --no-dev`
+- [x] `app/core/config.py` — `pydantic-settings` đọc từ `.env`
+- [x] `app/core/database.py` — async engine + SQLModel `AsyncSession`
+- [x] `app/core/redis.py` — async Redis client singleton
+- [x] `app/main.py` — FastAPI app, lifespan, routers (redirect CUỐI CÙNG)
+- [x] `GET /health` → `{"status": "ok", "db": true, "redis": true}`
+- [x] Alembic configured với `SQLModel.metadata`, async engine
+- [x] `Makefile` — make up/down/build/migrate/test/lint/format
 
-**Definition of Done:** `docker compose up` → `GET /health` returns 200. Alembic can run migrations.
+**Definition of Done:** ✅ `make up` → `GET /health` returns 200.
 
 ---
 
-## Phase 1 — Core: Shorten + Redirect
+## Phase 1 — Core: Shorten + Redirect ✅
 
 **Goal:** The fundamental value proposition works end-to-end.
 
-### Tasks
-- [ ] `migrations/versions/001_create_urls.py` — `urls` table
-- [ ] `app/models/url.py` — SQLAlchemy model
-- [ ] `app/schemas/url.py` — `ShortenRequest`, `ShortenResponse`
-- [ ] `app/services/shortener.py`
-  - `encode_base62(n: int) -> str` — converts integer ID to 7-char base62
-  - `create_short_url(db, original_url, ...) -> URL` — insert + return model
-  - `get_url_by_code(db, short_code) -> URL | None`
-- [ ] `app/api/v1/shorten.py` — `POST /api/v1/shorten`
-- [ ] `app/api/v1/redirect.py` — `GET /{short_code}` (DB only, no cache yet)
-- [ ] Tests: `test_shorten.py`, `test_redirect.py` (basic happy path + 404)
+### Done
+- [x] `app/models/url.py` — SQLModel `table=True`, `__table_args__` indexes
+- [x] `app/schemas/url.py` — `ShortenRequest` (Input), `ShortenResponse` (Output) tách biệt
+- [x] `app/repositories/url_repo.py` — `URLRepository`: `flush()` không `commit()`, expose `commit()`
+- [x] `app/services/shortener.py` — `ShortenerService`: `shorten()`, `resolve()`, raise AppException
+- [x] `app/core/deps.py` — `Annotated` DI chain: `DbSession → URLRepoDep → ShortenerServiceDep`
+- [x] `app/core/exceptions.py` — `AppException` base class + subclasses + single handler
+- [x] `app/api/v1/shorten.py` — `POST /api/v1/shorten` (thin route)
+- [x] `app/api/v1/redirect.py` — `GET /{short_code}` (DB only, no cache yet)
+- [x] Tests: `test_shorten.py` (4 cases), `test_redirect.py` (2 cases)
 
-**Definition of Done:** Can shorten a URL and be redirected. Duplicate URLs return same code.
+**Definition of Done:** ✅ Shorten a URL và redirect. Duplicate URLs return same code.
+
+**Lệnh để apply:**
+```bash
+make up
+make migrate     # alembic upgrade head → tạo bảng urls
+```
 
 ---
 
 ## Phase 2 — Cache Layer
 
-**Goal:** Redirect reads from Redis; DB is only hit on cache miss.
+**Goal:** Redirect đọc từ Redis; DB chỉ bị hit khi cache miss.
 
 ### Tasks
 - [ ] `app/services/cache.py`
   - `get_cached_url(redis, short_code) -> str | None`
   - `cache_url(redis, short_code, original_url, ttl_seconds)`
   - `invalidate_url(redis, short_code)`
-- [ ] Update `redirect.py` — Redis → PostgreSQL fallback flow (see ARCHITECTURE.md §5)
-- [ ] Cache TTL logic: `min(86400, seconds_until_expiry)` when `expires_at` is set
-- [ ] Tests: verify Redis is populated after first redirect, second redirect does not hit DB
+- [ ] `app/core/deps.py` — thêm `RedisDep = Annotated[Redis, Depends(get_redis)]`
+- [ ] Update `ShortenerService.resolve()` — Redis → PostgreSQL fallback
+- [ ] Cache TTL: `min(86400, seconds_until_expiry)` khi có `expires_at`
+- [ ] Tests: redirect 1 → populate Redis; redirect 2 → không query DB
 
-**Definition of Done:** Second redirect to same code does not query PostgreSQL.
+**Definition of Done:** Second redirect đến cùng code không query PostgreSQL.
 
 ---
 
 ## Phase 3 — Async Click Tracking
 
-**Goal:** Every redirect records a click without adding latency.
+**Goal:** Mỗi redirect ghi lại 1 click mà không làm tăng latency.
 
 ### Tasks
-- [ ] `migrations/versions/002_create_clicks.py` — `clicks` table
-- [ ] `app/models/click.py` — SQLAlchemy model
+- [ ] `app/models/click.py` — SQLModel `table=True`: `url_id`, `clicked_at`, `ip_address`, `user_agent`, `referer`
+- [ ] Migration: `make migration msg="create clicks table"`
+- [ ] `app/repositories/click_repo.py` — `ClickRepository.create()`
 - [ ] `app/services/analytics.py` — `record_click(url_id, ip, user_agent, referer)`
-- [ ] Wire `BackgroundTasks` in `redirect.py`
-  - `background_tasks.add_task(record_click, ...)`
-  - Also increment `urls.click_count` (UPDATE ... SET click_count = click_count + 1)
-- [ ] Tests: redirect completes 302, then assert click row exists in DB
+  - INSERT into clicks
+  - UPDATE urls SET click_count = click_count + 1
+- [ ] `app/api/v1/redirect.py` — wire `BackgroundTasks.add_task(record_click, ...)`
+- [ ] Tests: redirect → 302 ngay, sau đó assert click row tồn tại trong DB
 
-**Definition of Done:** Click appears in `clicks` table after redirect; redirect latency unaffected.
+**Definition of Done:** Click xuất hiện trong `clicks` sau redirect; latency không tăng.
 
 ---
 
 ## Phase 4 — Rate Limiting
 
-**Goal:** Abuse prevention with proper response headers.
+**Goal:** Abuse prevention với proper response headers.
 
 ### Tasks
-- [ ] `app/middleware/rate_limit.py` — `slowapi` limiter with Redis storage
-- [ ] Apply limits per endpoint (see ARCHITECTURE.md §6)
-- [ ] Custom `429` exception handler — return JSON + `Retry-After` header
-- [ ] Tests: `test_rate_limit.py` — hammer endpoint, assert 429 on N+1 request, check headers
+- [ ] `app/middleware/rate_limit.py` — `slowapi` limiter với Redis storage
+- [ ] Apply limits: 10/min shorten, 60/min redirect (per IP)
+- [ ] `RateLimitExceeded` → 429 JSON + `Retry-After` header
+- [ ] Tests: N+1 request từ cùng IP → 429, check headers
 
-**Definition of Done:** 11th shorten request from same IP in 1 minute → 429 with correct headers.
+**Definition of Done:** Request thứ 11 đến `POST /shorten` trong 1 phút → 429.
 
 ---
 
 ## Phase 5 — Custom Slug + Expiry
 
-**Goal:** Users can control their short code and set a TTL.
+**Goal:** Users kiểm soát short code và đặt TTL.
 
 ### Tasks
-- [ ] Update `ShortenRequest` schema — optional `custom_slug` (validator: regex `[a-zA-Z0-9_-]{3,50}`)
-- [ ] Update `ShortenRequest` schema — optional `expires_at` (validator: must be future datetime)
-- [ ] Update `create_short_url()` — handle custom slug + conflict detection
-- [ ] Update redirect logic — check `expires_at` and `is_active` before redirect
-- [ ] `DELETE /api/v1/url/{short_code}` — soft delete, invalidate Redis cache
-- [ ] Tests: custom slug happy path, conflict 409, expired URL 410, delete + verify cache cleared
+- [ ] `ShortenRequest` — thêm optional `custom_slug` (regex `[a-zA-Z0-9_-]{3,50}`)
+- [ ] `ShortenRequest` — thêm optional `expires_at` (phải là tương lai)
+- [ ] `ShortenerService.shorten()` — handle custom slug + conflict → 409
+- [ ] `ShortenerService.resolve()` — kiểm tra `expires_at` (đã có)
+- [ ] `DELETE /api/v1/url/{short_code}` — soft delete + `cache.invalidate_url()`
+- [ ] Tests: custom slug, conflict 409, expired 410, delete + cache cleared
 
-**Definition of Done:** All acceptance criteria from SPEC.md F6 pass.
+**Definition of Done:** Tất cả acceptance criteria SPEC.md F5 + F6 pass.
 
 ---
 
 ## Phase 6 — Analytics Endpoint
 
-**Goal:** Return aggregated click data for a short URL.
+**Goal:** Trả về aggregated click data cho một short URL.
 
 ### Tasks
-- [ ] `app/schemas/analytics.py` — `AnalyticsResponse`, `DailyClick`, etc.
-- [ ] `app/services/analytics.py` — `get_analytics(db, short_code) -> AnalyticsResponse`
-  - Total clicks (from `urls.click_count`)
-  - Clicks per day last 30 days (`GROUP BY DATE(clicked_at)`)
-  - Top 10 referers (`GROUP BY referer ORDER BY count DESC`)
-  - Top 10 user agents
+- [ ] `app/schemas/analytics.py` — `AnalyticsResponse`, `DailyClick`
+- [ ] `app/services/analytics.py` — `get_analytics(short_code)`
+  - Total clicks từ `urls.click_count`
+  - Clicks per day 30 ngày gần nhất (`GROUP BY DATE(clicked_at)`)
+  - Top 10 referers, top 10 user agents
+- [ ] `app/repositories/click_repo.py` — các aggregation queries
 - [ ] `app/api/v1/analytics.py` — `GET /api/v1/analytics/{short_code}`
-- [ ] Tests: insert known clicks, assert correct aggregation in response
+- [ ] Tests: insert known clicks, assert đúng aggregation
 
-**Definition of Done:** Analytics endpoint returns correct counts matching inserted test data.
+**Definition of Done:** Analytics endpoint trả đúng counts so với test data.
 
 ---
 
 ## Phase 7 — QR Code
 
-**Goal:** Generate a PNG QR code for any valid short URL.
+**Goal:** Sinh PNG QR code cho bất kỳ short URL nào.
 
 ### Tasks
 - [ ] `app/services/qr.py` — `generate_qr(url: str, size: int) -> bytes`
-  - Use `qrcode` library, render to PNG with Pillow
 - [ ] `app/api/v1/qr.py` — `GET /api/v1/qr/{short_code}?size=300`
-  - Lookup URL (same active/expiry check as redirect)
-  - Return `StreamingResponse(image_bytes, media_type="image/png")`
-- [ ] Validate `size` param: 100–1000, default 300
-- [ ] Tests: endpoint returns 200 with `Content-Type: image/png`, valid PNG bytes
+  - Lookup URL (same active/expiry check)
+  - `StreamingResponse(bytes, media_type="image/png")`
+- [ ] Validate `size`: 100–1000, default 300
+- [ ] Tests: 200 + `Content-Type: image/png`, valid PNG bytes
 
-**Definition of Done:** Browser can load the QR endpoint and display a scannable QR code.
+**Definition of Done:** Browser load QR endpoint hiển thị QR scannable.
 
 ---
 
 ## Phase 8 — Hardening & Polish
 
-**Goal:** Production-quality code, complete test coverage.
+**Goal:** Production-quality code, complete coverage.
 
 ### Tasks
-- [ ] `conftest.py` — isolated test DB (rolls back each test in transaction)
-- [ ] `docker-compose.test.yml` — separate postgres/redis for CI
+- [ ] `docker-compose.test.yml` — isolated postgres/redis cho CI
 - [ ] Integration test: full flow (shorten → redirect → analytics → QR → delete)
-- [ ] `ruff` lint + format clean pass
-- [ ] `mypy` (optional but good for portfolio)
-- [ ] `.env.example` documented
-- [ ] `README.md` — project overview, quick start (`docker compose up`), API examples with curl
-- [ ] OpenAPI docs verified at `/docs`
+- [ ] `make check` clean (ruff lint + format)
+- [ ] `README.md` — quick start, curl examples, screenshot `/docs`
+- [ ] OpenAPI docs verified tại `/docs`
 
-**Definition of Done:** `pytest` green, `docker compose up` → all features work from README curl examples.
+**Definition of Done:** `make test` green, `make up && make migrate` → tất cả features hoạt động.
 
 ---
 
-## Phase Order Dependency
+## Phase Dependency
 
 ```
-Phase 0 → Phase 1 → Phase 2 → Phase 3
-                              ↓
-                          Phase 4
-                          Phase 5 (can be done in parallel with 4)
-                          Phase 6 (depends on Phase 3)
-                          Phase 7 (independent after Phase 0)
-                              ↓
-                          Phase 8
+Phase 0 ✅ → Phase 1 ✅ → Phase 2 → Phase 3
+                                        ↓
+                                    Phase 4
+                                    Phase 5
+                                    Phase 6 (cần Phase 3)
+                                    Phase 7 (độc lập)
+                                        ↓
+                                    Phase 8
 ```
 
 ---
 
 ## Testing Strategy
 
-| Test Type | Tool | Scope |
-|-----------|------|-------|
-| Unit | pytest | Services in isolation (base62, cache logic, QR generation) |
-| Integration | pytest + httpx ASGI transport | Full HTTP request through FastAPI to real test DB + Redis |
-| No mocks for DB/Redis | — | Tests use real containers via docker-compose.test.yml |
+| Type | Tool | Scope |
+|------|------|-------|
+| Integration | pytest + httpx ASGI | Full HTTP → FastAPI → real DB + Redis |
+| Unit | pytest | Services isolated (base62, cache TTL, QR bytes) |
 
-**Rule:** DB and Redis are never mocked. A fake in-memory DB would miss constraint violations and query bugs.
+**Rule:** DB và Redis không bao giờ mock. Dùng real containers.
 
 ---
 
-## Key Metrics to Demo in Portfolio
+## Key Metrics để Demo trong Portfolio
 
-- Redirect p99 latency with cache hit (show Redis hit logs)
-- Rate limiting in action (curl loop → 429)
+- Redirect p99 latency: cache hit vs miss (Redis logs)
+- Rate limiting: `curl` loop → 429 với headers
 - Analytics JSON response
-- QR code rendered in browser
-- OpenAPI docs at `/docs`
+- QR code trong browser
+- OpenAPI docs tại `/docs`
