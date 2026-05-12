@@ -9,6 +9,7 @@ ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 CODE_LENGTH = 7
 
 
+# Mã hóa base62 (0-9, a-z, A-Z) để tạo short code ngắn hơn từ ID tự tăng của DB.
 def encode_base62(n: int) -> str:
     """Convert a positive integer to a base62 string."""
     chars: list[str] = []
@@ -18,6 +19,7 @@ def encode_base62(n: int) -> str:
     return "".join(reversed(chars)) or ALPHABET[0]
 
 
+# Mã hóa base62 ngược lại để lấy ID từ short code.
 def _generate_code() -> str:
     return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
 

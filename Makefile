@@ -4,7 +4,7 @@
         migrate migration downgrade \
         test test-v test-cov \
         lint format check \
-        psql redis-cli \
+        psql psql-local redis-cli \
         clean
 
 # ── Help ────────────────────────────────────────────────────────────────────────
@@ -49,6 +49,8 @@ downgrade: ## Rollback 1 migration
 
 psql: ## Kết nối PostgreSQL
 	docker compose exec postgres psql -U urluser -d urlshortener
+psql-local: ## Kết nối PostgreSQL local (localhost:5432)
+	psql -h localhost -p 5432 -U urluser -d urlshortener
 
 redis-cli: ## Kết nối Redis CLI
 	docker compose exec redis redis-cli
