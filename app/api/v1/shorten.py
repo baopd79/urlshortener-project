@@ -1,18 +1,14 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, status
 
 from app.core.config import settings
-from app.core.deps import get_shortener_service
+from app.core.deps import ShortenerServiceDep
 from app.schemas.url import ShortenRequest, ShortenResponse
-from app.services.shortener import ShortenerService
 
 router = APIRouter(tags=["urls"])
 
 
 @router.post("/shorten", response_model=ShortenResponse, status_code=status.HTTP_201_CREATED)
-async def shorten_url(
-    body: ShortenRequest,
-    service: ShortenerService = Depends(get_shortener_service),
-) -> ShortenResponse:
+async def shorten_url(body: ShortenRequest, service: ShortenerServiceDep) -> ShortenResponse:
     url = await service.shorten(str(body.url))
     return ShortenResponse(
         short_code=url.short_code,
