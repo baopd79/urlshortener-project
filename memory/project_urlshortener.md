@@ -23,7 +23,6 @@ Building a URL Shortener as a portfolio/CV project with the following goals:
 - `docs/ROADMAP.md` — 8 phases (Phase 0 Bootstrap → Phase 8 Hardening)
 - `CLAUDE.md` — Claude Code context file
 
-**Current phase:** Phase 0 (Bootstrap) — not started yet
 
 **Why:** Portfolio project for CV, solo dev SDLC approach.
 **How to apply:** Prioritize portfolio-visible features (OpenAPI docs, QR, analytics endpoint), keep infra simple (no Celery, no auth UI in v1).

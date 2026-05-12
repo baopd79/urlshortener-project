@@ -1,7 +1,8 @@
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.pool import NullPool
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -10,9 +11,21 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.main import app
 
+
+def get_test_database_url() -> str:
+    database_url = settings.test_database_url or settings.database_url
+    database_name = make_url(database_url).database or ""
+    if "test" not in database_name.lower():
+        raise RuntimeError(
+            "Refusing to run destructive tests against a non-test database. "
+            "Set TEST_DATABASE_URL to a database whose name contains 'test'."
+        )
+    return database_url
+
+
 # NullPool: mỗi lần tạo connection mới, không cache — tránh "Future attached to a different loop"
 # khi session-scoped fixture và function-scoped test chạy trên các event loop khác nhau
-test_engine = create_async_engine(settings.database_url, poolclass=NullPool)
+test_engine = create_async_engine(get_test_database_url(), poolclass=NullPool)
 TestSessionLocal = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
 
 

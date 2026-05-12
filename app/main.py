@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -6,9 +7,12 @@ from sqlalchemy import text
 
 from app.api.v1 import redirect as redirect_module
 from app.api.v1.router import router as v1_router
+from app.core.config import settings
 from app.core.database import AsyncSessionLocal, engine
 from app.core.exceptions import AppException, app_exception_handler
 from app.core.redis import connect_redis, disconnect_redis, get_redis
+
+logging.basicConfig(level=settings.log_level)
 
 
 @asynccontextmanager
