@@ -161,7 +161,7 @@ CREATE TABLE urls (
     expires_at   TIMESTAMPTZ                    -- NULL = không hết hạn
 );
 
-CREATE INDEX idx_urls_short_code ON urls(short_code);
+-- short_code: UNIQUE CONSTRAINT tự tạo B-tree index — không cần index riêng
 CREATE INDEX idx_urls_expires_at ON urls(expires_at) WHERE expires_at IS NOT NULL;
 
 -- Click events (append-only, high write volume)
