@@ -1,7 +1,3 @@
-PYTHON  := .venv/bin/python
-PYTEST  := .venv/bin/pytest
-RUFF    := .venv/bin/ruff
-
 .DEFAULT_GOAL := help
 .PHONY: help install \
         up down build logs shell \
@@ -19,9 +15,8 @@ help: ## Hiển thị danh sách lệnh
 
 # ── Setup ───────────────────────────────────────────────────────────────────────
 
-install: ## Tạo .venv + cài tất cả deps
-	python3.12 -m venv .venv
-	.venv/bin/pip install -e ".[dev]"
+install: ## Tạo .venv + cài tất cả deps (uv)
+	uv sync --group dev
 
 # ── Docker ──────────────────────────────────────────────────────────────────────
 
@@ -61,24 +56,24 @@ redis-cli: ## Kết nối Redis CLI
 # ── Tests ───────────────────────────────────────────────────────────────────────
 
 test: ## Chạy tất cả tests (cần Docker postgres + redis)
-	$(PYTEST) tests/ -q
+	uv run pytest tests/ -q
 
 test-v: ## Chạy tests với output chi tiết
-	$(PYTEST) tests/ -v
+	uv run pytest tests/ -v
 
 test-cov: ## Chạy tests + coverage report
-	$(PYTEST) tests/ --cov=app --cov-report=term-missing -q
+	uv run pytest tests/ --cov=app --cov-report=term-missing -q
 
 # ── Code quality ────────────────────────────────────────────────────────────────
 
 lint: ## Kiểm tra lỗi với ruff
-	$(RUFF) check .
+	uv run ruff check .
 
 format: ## Format code với ruff
-	$(RUFF) format .
+	uv run ruff format .
 
 check: ## Lint + format check không sửa file (dùng trong CI)
-	$(RUFF) check . && $(RUFF) format --check .
+	uv run ruff check . && uv run ruff format --check .
 
 # ── Cleanup ─────────────────────────────────────────────────────────────────────
 
