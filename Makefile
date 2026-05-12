@@ -2,7 +2,7 @@
 .PHONY: help install \
         up down build logs shell \
         migrate migration downgrade \
-        test test-v test-cov \
+        test test-v test-cov test-db-create \
         lint format check \
         psql psql-local redis-cli \
         clean
@@ -56,6 +56,12 @@ redis-cli: ## Kết nối Redis CLI
 	docker compose exec redis redis-cli
 
 # ── Tests ───────────────────────────────────────────────────────────────────────
+
+test-db-create: ## Tạo urlshortener_test database (chạy 1 lần sau khi clone)
+	docker compose exec postgres psql -U urluser -d postgres \
+		-c "SELECT 1 FROM pg_database WHERE datname='urlshortener_test'" \
+		| grep -q 1 || docker compose exec postgres psql -U urluser -d postgres \
+		-c "CREATE DATABASE urlshortener_test;"
 
 test: ## Chạy tất cả tests (cần Docker postgres + redis)
 	uv run pytest tests/ -q
