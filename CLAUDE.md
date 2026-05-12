@@ -102,6 +102,26 @@ class ShortenResponse(SQLModel):  # Output
 ```
 Không bao giờ viết migration tay trước khi có model.
 
+### Repository — flush(), không commit()
+```python
+# Repository: chỉ flush() — gửi SQL lên DB, lấy generated ID, chưa đóng transaction
+async def create(self, url: URL) -> URL:
+    self.session.add(url)
+    await self.session.flush()    # KHÔNG commit()
+    await self.session.refresh(url)
+    return url
+
+# Repository expose commit()/rollback() để service gọi
+async def commit(self) -> None: await self.session.commit()
+async def rollback(self) -> None: await self.session.rollback()
+
+# Service: quyết định transaction boundary
+url = await self.repo.create(URL(...))
+await self.repo.commit()  # service commit sau khi tất cả operations hoàn tất
+
+# Lý do: nếu service cần 2 repo operations atomic, commit() sớm trong repo phá vỡ atomicity
+```
+
 ### Repository — dùng `session.exec()` của SQLModel
 ```python
 result = await self.session.exec(select(URL).where(URL.short_code == code))

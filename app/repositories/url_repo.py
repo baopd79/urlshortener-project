@@ -5,10 +5,16 @@ from app.models.url import URL
 
 
 class URLRepository:
-    """Chỉ nói chuyện với DB — không có business logic."""
+    """Chỉ nói chuyện với DB — không có business logic, không kiểm soát transaction."""
 
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def commit(self) -> None:
+        await self.session.commit()
+
+    async def rollback(self) -> None:
+        await self.session.rollback()
 
     async def get_by_code(self, short_code: str) -> URL | None:
         result = await self.session.exec(select(URL).where(URL.short_code == short_code))
@@ -22,6 +28,6 @@ class URLRepository:
 
     async def create(self, url: URL) -> URL:
         self.session.add(url)
-        await self.session.commit()
-        await self.session.refresh(url)
+        await self.session.flush()   # gửi SQL lên DB, lấy generated ID — chưa commit
+        await self.session.refresh(url)  # đọc server defaults (created_at, ...)
         return url

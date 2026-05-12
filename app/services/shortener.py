@@ -40,7 +40,9 @@ class ShortenerService:
         else:
             raise CodeGenerationError
 
-        return await self.repo.create(URL(short_code=code, original_url=original_url))
+        url = await self.repo.create(URL(short_code=code, original_url=original_url))
+        await self.repo.commit()  # service quyết định transaction boundary
+        return url
 
     async def resolve(self, short_code: str) -> URL:
         url = await self.repo.get_by_code(short_code)
