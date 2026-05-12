@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from app.api.v1 import redirect as redirect_module
 from app.api.v1.router import router as v1_router
 from app.core.database import AsyncSessionLocal, engine
 from app.core.redis import connect_redis, disconnect_redis, get_redis
@@ -28,6 +29,8 @@ app = FastAPI(
 )
 
 app.include_router(v1_router, prefix="/api/v1")
+# Redirect route lives at root to keep short URLs clean: GET /{short_code}
+app.include_router(redirect_module.router)
 
 
 @app.get("/health", tags=["system"])
