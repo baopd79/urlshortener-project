@@ -1,23 +1,16 @@
-from datetime import datetime, timezone
-
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.database import get_db
-from app.services.shortener import get_url_by_code
+from app.core.deps import get_shortener_service
+from app.services.shortener import ShortenerService
 
 router = APIRouter(tags=["redirect"])
 
 
 @router.get("/{short_code}")
-async def redirect_url(short_code: str, db: AsyncSession = Depends(get_db)) -> RedirectResponse:
-    url = await get_url_by_code(db, short_code)
-
-    if url is None or not url.is_active:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="URL not found")
-
-    if url.expires_at and url.expires_at < datetime.now(timezone.utc):
-        raise HTTPException(status_code=status.HTTP_410_GONE, detail="URL has expired")
-
+async def redirect_url(
+    short_code: str,
+    service: ShortenerService = Depends(get_shortener_service),
+) -> RedirectResponse:
+    url = await service.resolve(short_code)
     return RedirectResponse(url=url.original_url, status_code=status.HTTP_302_FOUND)

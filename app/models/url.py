@@ -1,21 +1,32 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
-from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import Column, DateTime, Index, Text
+from sqlalchemy import func as sa_func
+from sqlalchemy import text as sa_text
+from sqlmodel import Field, SQLModel
 
-from app.core.database import Base
 
-
-class URL(Base):
+class URL(SQLModel, table=True):
     __tablename__ = "urls"
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    short_code: Mapped[str] = mapped_column(String(50), unique=True, nullable=False, index=True)
-    original_url: Mapped[str] = mapped_column(Text, nullable=False)
-    is_custom: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="true")
-    click_count: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, server_default=func.now()
+    __table_args__ = (
+        Index(
+            "idx_urls_expires_at",
+            "expires_at",
+            postgresql_where=sa_text("expires_at IS NOT NULL"),
+        ),
     )
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    id: int | None = Field(default=None, primary_key=True)
+    short_code: str = Field(unique=True, max_length=50)
+    original_url: str = Field(sa_column=Column(Text, nullable=False))
+    is_custom: bool = Field(default=False)
+    is_active: bool = Field(default=True)
+    click_count: int = Field(default=0)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), server_default=sa_func.now(), nullable=False),
+    )
+    expires_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )

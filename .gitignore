@@ -23,4 +23,4 @@ htmlcov/
 
 # Docker volumes
 postgres_data/
- .vscode/
+.vscode/

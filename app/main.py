@@ -1,5 +1,5 @@
-from contextlib import asynccontextmanager
 from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy import text
@@ -7,6 +7,14 @@ from sqlalchemy import text
 from app.api.v1 import redirect as redirect_module
 from app.api.v1.router import router as v1_router
 from app.core.database import AsyncSessionLocal, engine
+from app.core.exceptions import (
+    CodeGenerationError,
+    URLExpiredError,
+    URLNotFoundError,
+    code_generation_handler,
+    url_expired_handler,
+    url_not_found_handler,
+)
 from app.core.redis import connect_redis, disconnect_redis, get_redis
 
 
@@ -28,11 +36,17 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# ---------- Exception handlers ----------
+app.add_exception_handler(URLNotFoundError, url_not_found_handler)  # type: ignore[arg-type]
+app.add_exception_handler(URLExpiredError, url_expired_handler)  # type: ignore[arg-type]
+app.add_exception_handler(CodeGenerationError, code_generation_handler)  # type: ignore[arg-type]
+
+# ---------- Routers ----------
 app.include_router(v1_router, prefix="/api/v1")
-# Redirect route lives at root to keep short URLs clean: GET /{short_code}
-app.include_router(redirect_module.router)
+app.include_router(redirect_module.router)  # GET /{short_code} ở root
 
 
+# ---------- System ----------
 @app.get("/health", tags=["system"])
 async def health() -> dict:
     db_ok = False

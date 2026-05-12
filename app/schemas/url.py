@@ -1,16 +1,18 @@
 from datetime import datetime
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict
+from pydantic import AnyHttpUrl
+from sqlmodel import SQLModel
 
 
-class ShortenRequest(BaseModel):
+# ---------- Input ----------
+
+class ShortenRequest(SQLModel):
     url: AnyHttpUrl
-    # custom_slug and expires_at added in Phase 5
 
 
-class ShortenResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+# ---------- Output ----------
 
+class ShortenResponse(SQLModel):
     short_code: str
     short_url: str
     original_url: str

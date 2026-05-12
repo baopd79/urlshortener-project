@@ -4,13 +4,13 @@ from logging.config import fileConfig
 from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
+from sqlmodel import SQLModel
 
 from alembic import context
 
 from app.core.config import settings
-from app.core.database import Base
 
-# import all models here so Base.metadata knows about them
+# Import all models so SQLModel.metadata is populated
 import app.models  # noqa: F401
 
 config = context.config
@@ -19,7 +19,8 @@ config.set_main_option("sqlalchemy.url", settings.database_url)
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-target_metadata = Base.metadata
+# SQLModel.metadata chứa tất cả table được khai báo với table=True
+target_metadata = SQLModel.metadata
 
 
 def run_migrations_offline() -> None:

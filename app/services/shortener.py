@@ -1,9 +1,9 @@
 import secrets
+from datetime import datetime, timezone
 
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-
+from app.core.exceptions import CodeGenerationError, URLExpiredError, URLNotFoundError
 from app.models.url import URL
+from app.repositories.url_repo import URLRepository
 
 ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 CODE_LENGTH = 7
@@ -22,32 +22,30 @@ def _generate_code() -> str:
     return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
 
 
-async def get_url_by_code(db: AsyncSession, short_code: str) -> URL | None:
-    result = await db.execute(select(URL).where(URL.short_code == short_code))
-    return result.scalar_one_or_none()
+class ShortenerService:
+    """Business logic — gọi repo, không trực tiếp chạm DB."""
 
+    def __init__(self, repo: URLRepository) -> None:
+        self.repo = repo
 
-async def _get_url_by_original(db: AsyncSession, original_url: str) -> URL | None:
-    result = await db.execute(
-        select(URL).where(URL.original_url == original_url, URL.is_active.is_(True))
-    )
-    return result.scalar_one_or_none()
+    async def shorten(self, original_url: str) -> URL:
+        existing = await self.repo.get_by_original_url(original_url)
+        if existing:
+            return existing
 
+        for _ in range(3):
+            code = _generate_code()
+            if not await self.repo.get_by_code(code):
+                break
+        else:
+            raise CodeGenerationError
 
-async def create_short_url(db: AsyncSession, original_url: str) -> URL:
-    existing = await _get_url_by_original(db, original_url)
-    if existing:
-        return existing
+        return await self.repo.create(URL(short_code=code, original_url=original_url))
 
-    for _ in range(3):
-        code = _generate_code()
-        if not await get_url_by_code(db, code):
-            break
-    else:
-        raise RuntimeError("Failed to generate a unique short code after 3 attempts")
-
-    url = URL(short_code=code, original_url=original_url)
-    db.add(url)
-    await db.commit()
-    await db.refresh(url)
-    return url
+    async def resolve(self, short_code: str) -> URL:
+        url = await self.repo.get_by_code(short_code)
+        if not url or not url.is_active:
+            raise URLNotFoundError
+        if url.expires_at and url.expires_at < datetime.now(timezone.utc):
+            raise URLExpiredError
+        return url
