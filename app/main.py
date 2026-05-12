@@ -31,8 +31,8 @@ app = FastAPI(
 
 app.add_exception_handler(AppException, app_exception_handler)  # type: ignore[arg-type]
 
+# Specific routes trước — redirect router cuối cùng vì /{short_code} là catch-all
 app.include_router(v1_router, prefix="/api/v1")
-app.include_router(redirect_module.router)  # GET /{short_code} ở root
 
 
 @app.get("/health", tags=["system"])
@@ -54,3 +54,7 @@ async def health() -> dict:
         pass
 
     return {"status": "ok", "db": db_ok, "redis": redis_ok}
+
+
+# Redirect router cuối cùng — /{short_code} match mọi path còn lại
+app.include_router(redirect_module.router)
