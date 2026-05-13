@@ -49,21 +49,26 @@ make migrate     # alembic upgrade head → tạo bảng urls
 
 ---
 
-## Phase 2 — Cache Layer
+## Phase 2 — Cache Layer ✅
 
 **Goal:** Redirect đọc từ Redis; DB chỉ bị hit khi cache miss.
 
-### Tasks
-- [ ] `app/services/cache.py`
-  - `get_cached_url(redis, short_code) -> str | None`
-  - `cache_url(redis, short_code, original_url, ttl_seconds)`
-  - `invalidate_url(redis, short_code)`
-- [ ] `app/core/deps.py` — thêm `RedisDep = Annotated[Redis, Depends(get_redis)]`
-- [ ] Update `ShortenerService.resolve()` — Redis → PostgreSQL fallback
-- [ ] Cache TTL: `min(86400, seconds_until_expiry)` khi có `expires_at`
-- [ ] Tests: redirect 1 → populate Redis; redirect 2 → không query DB
+### Done
+- [x] `app/services/cache.py` — `get_cached_url`, `cache_url`, `invalidate_url` (fail-open: Redis error → DB fallback, cache write/delete best-effort)
+- [x] `app/core/deps.py` — `RedisDep = Annotated[Redis, Depends(get_redis)]`
+- [x] `ShortenerService.resolve()` — Redis → PostgreSQL fallback, write-through cache sau DB hit
+- [x] Cache TTL: `min(86400, floor(seconds_until_expiry))` khi có `expires_at`, default 24h
+- [x] Tests: populate cache sau redirect 1; seed Redis trực tiếp → redirect 302 mà không có DB entry; monkeypatch `get_by_code` raise → redirect 2 vẫn 302
 
-**Definition of Done:** Second redirect đến cùng code không query PostgreSQL.
+**Definition of Done:** ✅ Second redirect đến cùng code không query PostgreSQL.
+
+**pytest config fix:** `asyncio_default_test_loop_scope = "session"` (pytest-asyncio 1.x) — giữ tests + fixtures trên cùng 1 session event loop, tránh "Future attached to a different loop" với shared Redis connection pool.
+
+**Lệnh để apply:**
+```bash
+make up
+make migrate     # đã chạy từ Phase 1
+```
 
 ---
 

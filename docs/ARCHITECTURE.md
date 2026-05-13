@@ -91,9 +91,12 @@ Route (thin) → Service (business logic) → Repository (DB only)
 
 ```python
 # app/core/deps.py — định nghĩa một lần, import vào route
-DbSession          = Annotated[AsyncSession, Depends(get_db)]
-URLRepoDep         = Annotated[URLRepository, Depends(get_url_repo)]
+DbSession           = Annotated[AsyncSession, Depends(get_db)]
+RedisDep            = Annotated[aioredis.Redis, Depends(get_redis)]
+URLRepoDep          = Annotated[URLRepository, Depends(get_url_repo)]
 ShortenerServiceDep = Annotated[ShortenerService, Depends(get_shortener_service)]
+
+def get_shortener_service(repo: URLRepoDep, redis: RedisDep) -> ShortenerService: ...
 
 # Route — không viết = Depends(...) trực tiếp
 async def shorten_url(body: ShortenRequest, service: ShortenerServiceDep) -> ShortenResponse:
@@ -152,7 +155,7 @@ app.include_router(redirect_module.router)        # catch-all CUỐI CÙNG
 -- Core URL table
 CREATE TABLE urls (
     id           SERIAL PRIMARY KEY,
-    short_code   VARCHAR(50) UNIQUE NOT NULL,   -- base62 7-char hoặc custom slug
+    short_code   VARCHAR(50) UNIQUE NOT NULL,   -- 7 ký tự random từ base62 alphabet (0-9a-zA-Z), hoặc custom slug
     original_url TEXT NOT NULL,
     is_custom    BOOLEAN DEFAULT FALSE,
     is_active    BOOLEAN DEFAULT TRUE,          -- soft delete only
@@ -248,13 +251,17 @@ GET /{short_code}
        │    └── FOUND → Redis SET key TTL = min(24h, seconds_until_expiry)
        │
        ▼
-  BackgroundTask: record_click(url_id, request metadata)  ← non-blocking
+  [Phase 3] BackgroundTask: record_click(url_id, request metadata)  ← non-blocking
        │
        ▼
   Return 302 redirect
 ```
 
 **Cache invalidation:** Khi soft-delete, `DEL url:{short_code}` khỏi Redis ngay lập tức.
+
+**Fail-open:** Redis errors không bao giờ fail redirect.
+- `get_cached_url` → exception bắt, trả `None` (DB fallback)
+- `cache_url` / `invalidate_url` → best-effort, exception bị bỏ qua (`pass`)
 
 ---
 

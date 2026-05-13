@@ -16,7 +16,7 @@ Python 3.12, FastAPI, SQLModel (SQLAlchemy 2.x async + Pydantic v2), PostgreSQL 
 
 ## Current Phase
 
-Phase 1 — Core shorten + redirect (done). Phase 2 — Cache layer (next).
+Phase 1 ✅ Core shorten + redirect. Phase 2 ✅ Cache layer. Phase 3 — Async click tracking (next).
 
 ---
 
@@ -42,11 +42,12 @@ Route (thin) → Service (business logic) → Repository (DB only)
 ```python
 # app/core/deps.py — định nghĩa type alias một lần
 DbSession = Annotated[AsyncSession, Depends(get_db)]
+RedisDep  = Annotated[aioredis.Redis, Depends(get_redis)]
 
 def get_url_repo(db: DbSession) -> URLRepository: ...
 URLRepoDep = Annotated[URLRepository, Depends(get_url_repo)]
 
-def get_shortener_service(repo: URLRepoDep) -> ShortenerService: ...
+def get_shortener_service(repo: URLRepoDep, redis: RedisDep) -> ShortenerService: ...
 ShortenerServiceDep = Annotated[ShortenerService, Depends(get_shortener_service)]
 
 # Route — không viết = Depends(...) trực tiếp

@@ -4,7 +4,7 @@
         migrate migration downgrade \
         test test-v test-cov test-db-create \
         lint format check \
-        psql psql-local redis-cli \
+        psql psql-local redis-cli redis-flush redis-keys \
         clean
 
 # ── Help ────────────────────────────────────────────────────────────────────────
@@ -52,8 +52,14 @@ psql: ## Kết nối PostgreSQL
 psql-local: ## Kết nối PostgreSQL local (localhost:5432)
 	psql -h localhost -p 5432 -U urluser -d urlshortener
 
-redis-cli: ## Kết nối Redis CLI
+redis-cli: ## Kết nối Redis CLI tương tác
 	docker compose exec redis redis-cli
+
+redis-flush: ## Xóa toàn bộ cache Redis (FLUSHALL)
+	docker compose exec redis redis-cli FLUSHALL
+
+redis-keys: ## Liệt kê tất cả keys trong Redis
+	docker compose exec redis redis-cli KEYS '*'
 
 # ── Tests ───────────────────────────────────────────────────────────────────────
 
@@ -62,7 +68,9 @@ test-db-create: ## Tạo urlshortener_test database (chạy 1 lần sau khi clon
 		-c "SELECT 1 FROM pg_database WHERE datname='urlshortener_test'" \
 		| grep -q 1 || docker compose exec postgres psql -U urluser -d postgres \
 		-c "CREATE DATABASE urlshortener_test;"
-
+test-db-drop: ## Xóa urlshortener_test database
+	docker compose exec postgres psql -U urluser -d postgres \
+		-c "DROP DATABASE IF EXISTS urlshortener_test;"
 test: ## Chạy tất cả tests (cần Docker postgres + redis)
 	uv run pytest tests/ -q
 
@@ -89,3 +97,8 @@ clean: ## Xóa cache files
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".ruff_cache"   -exec rm -rf {} + 2>/dev/null || true
+
+
+# curl -v http://localhost:8000/shortener
+# curl -L http://localhost:8000/shortener
+# curl -I http://localhost:8000/shortener
