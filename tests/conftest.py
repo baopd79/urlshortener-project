@@ -1,4 +1,6 @@
+import pytest
 import pytest_asyncio
+import redis.asyncio as aioredis
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -9,6 +11,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 import app.models  # noqa: F401 — registers all table models with SQLModel.metadata
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.redis import connect_redis, disconnect_redis, get_redis
 from app.main import app
 
 
@@ -23,8 +26,7 @@ def get_test_database_url() -> str:
     return database_url
 
 
-# NullPool: mỗi lần tạo connection mới, không cache — tránh "Future attached to a different loop"
-# khi session-scoped fixture và function-scoped test chạy trên các event loop khác nhau
+# NullPool: fresh connection per request — avoids "Future attached to a different loop"
 test_engine = create_async_engine(get_test_database_url(), poolclass=NullPool)
 TestSessionLocal = async_sessionmaker(test_engine, class_=AsyncSession, expire_on_commit=False)
 
@@ -46,6 +48,29 @@ async def clean_tables():
     async with test_engine.begin() as conn:
         for table in reversed(SQLModel.metadata.sorted_tables):
             await conn.execute(table.delete())
+
+
+@pytest_asyncio.fixture(scope="session", autouse=True)
+async def setup_redis():
+    """Connect Redis once per session. ASGITransport does not run ASGI lifespan."""
+    await connect_redis()
+    yield
+    await disconnect_redis()
+
+
+@pytest_asyncio.fixture(autouse=True)
+async def clean_redis():
+    """Delete url:* keys between tests."""
+    yield
+    r = get_redis()
+    keys = await r.keys("url:*")
+    if keys:
+        await r.delete(*keys)
+
+
+@pytest.fixture
+def redis_client():
+    return get_redis()
 
 
 @pytest_asyncio.fixture
