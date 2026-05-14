@@ -5,7 +5,7 @@
         test test-v test-cov test-db-create \
         lint format check \
         psql psql-local redis-cli redis-flush redis-keys \
-        clean
+        clean kills
 
 # ── Help ────────────────────────────────────────────────────────────────────────
 
@@ -98,6 +98,8 @@ clean: ## Xóa cache files
 	find . -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
 	find . -type d -name ".ruff_cache"   -exec rm -rf {} + 2>/dev/null || true
 
+kills: ## Dừng process đang chiếm cổng 8000 (nếu có)
+	lsof -i :8000
 
 # curl -v http://localhost:8000/shortener
 # curl -L http://localhost:8000/shortener

@@ -1,3 +1,4 @@
+from sqlalchemy import update
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -31,3 +32,8 @@ class URLRepository:
         await self.session.flush()   # gửi SQL lên DB, lấy generated ID — chưa commit
         await self.session.refresh(url)  # đọc server defaults (created_at, ...)
         return url
+
+    async def increment_click_count(self, url_id: int) -> None:
+        await self.session.exec(
+            update(URL).where(URL.id == url_id).values(click_count=URL.click_count + 1)
+        )

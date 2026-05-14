@@ -1,5 +1,5 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import redis.asyncio as aioredis
 
@@ -40,13 +40,14 @@ class ShortenerService:
     async def resolve(self, short_code: str) -> URL:
         cached = await get_cached_url(self.redis, short_code)
         if cached:
-            return URL(short_code=short_code, original_url=cached)
+            return URL(id=cached.id, short_code=short_code, original_url=cached.original_url)
 
         url = await self.repo.get_by_code(short_code)
         if not url or not url.is_active:
             raise URLNotFoundError
-        if url.expires_at and url.expires_at < datetime.now(timezone.utc):
+        if url.expires_at and url.expires_at < datetime.now(UTC):
             raise URLExpiredError
 
-        await cache_url(self.redis, short_code, url.original_url, url.expires_at)
+        if url.id is not None:
+            await cache_url(self.redis, url.id, short_code, url.original_url, url.expires_at)
         return url

@@ -7,6 +7,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from app.core.database import get_db
 from app.core.redis import get_redis
 from app.repositories.url_repo import URLRepository
+from app.services.analytics import AnalyticsService
 from app.services.shortener import ShortenerService
 
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -25,3 +26,10 @@ def get_shortener_service(repo: URLRepoDep, redis: RedisDep) -> ShortenerService
 
 
 ShortenerServiceDep = Annotated[ShortenerService, Depends(get_shortener_service)]
+
+
+def get_analytics_service() -> AnalyticsService:
+    return AnalyticsService()
+
+
+AnalyticsServiceDep = Annotated[AnalyticsService, Depends(get_analytics_service)]

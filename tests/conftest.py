@@ -1,6 +1,5 @@
 import pytest
 import pytest_asyncio
-import redis.asyncio as aioredis
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -11,8 +10,10 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 import app.models  # noqa: F401 — registers all table models with SQLModel.metadata
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.deps import get_analytics_service
 from app.core.redis import connect_redis, disconnect_redis, get_redis
 from app.main import app
+from app.services.analytics import AnalyticsService
 
 
 def get_test_database_url() -> str:
@@ -79,7 +80,17 @@ async def client():
         async with TestSessionLocal() as session:
             yield session
 
+    def override_get_analytics_service():
+        return AnalyticsService(TestSessionLocal)
+
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_analytics_service] = override_get_analytics_service
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture
+async def db_session():
+    async with TestSessionLocal() as session:
+        yield session

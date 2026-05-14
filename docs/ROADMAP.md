@@ -72,21 +72,22 @@ make migrate     # đã chạy từ Phase 1
 
 ---
 
-## Phase 3 — Async Click Tracking
+## Phase 3 — Async Click Tracking ✅
 
 **Goal:** Mỗi redirect ghi lại 1 click mà không làm tăng latency.
 
-### Tasks
-- [ ] `app/models/click.py` — SQLModel `table=True`: `url_id`, `clicked_at`, `ip_address`, `user_agent`, `referer`
-- [ ] Migration: `make migration msg="create clicks table"`
-- [ ] `app/repositories/click_repo.py` — `ClickRepository.create()`
-- [ ] `app/services/analytics.py` — `record_click(url_id, ip, user_agent, referer)`
+### Done
+- [x] `app/models/click.py` — SQLModel `table=True`: `url_id`, `clicked_at`, `ip_address`, `user_agent`, `referer`
+- [x] Migration: `create clicks table`
+- [x] `app/repositories/click_repo.py` — `ClickRepository.create()`
+- [x] `app/services/analytics.py` — `record_click(url_id, ip, user_agent, referer)`
   - INSERT into clicks
   - UPDATE urls SET click_count = click_count + 1
-- [ ] `app/api/v1/redirect.py` — wire `BackgroundTasks.add_task(record_click, ...)`
-- [ ] Tests: redirect → 302 ngay, sau đó assert click row tồn tại trong DB
+- [x] `app/api/v1/redirect.py` — wire `BackgroundTasks.add_task(record_click, ...)`
+- [x] Cache format: Redis JSON `{id, original_url}` để cache hit vẫn có `url_id`
+- [x] Tests: redirect → 302, click row tồn tại trong DB, `click_count` tăng atomic
 
-**Definition of Done:** Click xuất hiện trong `clicks` sau redirect; latency không tăng.
+**Definition of Done:** ✅ Click xuất hiện trong `clicks` sau redirect; latency không tăng.
 
 ---
 
@@ -172,7 +173,7 @@ make migrate     # đã chạy từ Phase 1
 ## Phase Dependency
 
 ```
-Phase 0 ✅ → Phase 1 ✅ → Phase 2 → Phase 3
+Phase 0 ✅ → Phase 1 ✅ → Phase 2 ✅ → Phase 3 ✅
                                         ↓
                                     Phase 4
                                     Phase 5
