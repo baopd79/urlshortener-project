@@ -1,7 +1,6 @@
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-
 # ---------- Base ----------
 
 class AppException(Exception):  # noqa: N818

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import BigInteger, Column, DateTime, Index, Text
 from sqlalchemy import func as sa_func
@@ -26,7 +26,7 @@ class URL(SQLModel, table=True):
         sa_column=Column(BigInteger, nullable=False, server_default="0"),
     )
     created_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc),
+        default_factory=lambda: datetime.now(UTC),
         sa_column=Column(DateTime(timezone=True), server_default=sa_func.now(), nullable=False),
     )
     expires_at: datetime | None = Field(

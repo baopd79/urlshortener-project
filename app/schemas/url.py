@@ -3,7 +3,6 @@ from datetime import datetime
 from pydantic import AnyHttpUrl
 from sqlmodel import SQLModel
 
-
 # ---------- Input ----------
 
 class ShortenRequest(SQLModel):
