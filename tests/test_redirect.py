@@ -213,3 +213,20 @@ async def test_second_redirect_does_not_query_db(
     resp2 = await client.get(f"/{code}", follow_redirects=False)
     assert resp2.status_code == 302
     assert resp2.headers["location"] == original
+
+
+@pytest.mark.asyncio
+async def test_redirect_rate_limit_returns_429_with_retry_after(client: AsyncClient) -> None:
+    original = "https://example.com/redirect-rate-limit"
+    code = await _shorten(client, original)
+    headers = {"X-Forwarded-For": "198.51.100.20"}
+
+    for _ in range(60):
+        resp = await client.get(f"/{code}", follow_redirects=False, headers=headers)
+        assert resp.status_code == 302
+
+    resp = await client.get(f"/{code}", follow_redirects=False, headers=headers)
+
+    assert resp.status_code == 429
+    assert resp.headers["retry-after"].isdigit()
+    assert resp.json()["error"] == "RATE_LIMIT_EXCEEDED"

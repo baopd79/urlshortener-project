@@ -96,12 +96,19 @@ make migrate     # đã chạy từ Phase 1
 **Goal:** Abuse prevention với proper response headers.
 
 ### Tasks
-- [ ] `app/middleware/rate_limit.py` — `slowapi` limiter với Redis storage
-- [ ] Apply limits: 10/min shorten, 60/min redirect (per IP)
-- [ ] `RateLimitExceeded` → 429 JSON + `Retry-After` header
-- [ ] Tests: N+1 request từ cùng IP → 429, check headers
+- [x] `app/middleware/rate_limit.py` — `slowapi` limiter với Redis storage
+- [x] Apply limits: 10/min shorten, 60/min redirect (per IP)
+- [x] `RateLimitExceeded` → 429 JSON + `Retry-After` header
+- [x] Tests: N+1 request từ cùng IP → 429, check headers
 
-**Definition of Done:** Request thứ 11 đến `POST /shorten` trong 1 phút → 429.
+### Decisions
+- Storage: Redis via `settings.redis_url`
+- Error format: custom JSON handler + `Retry-After`
+- Scope: only `POST /api/v1/shorten` and `GET /{short_code}`; defer other `GET /api/v1/*`
+- Route signature: add `request: Request` to `shorten_url` for `slowapi`
+- Test isolation: `clean_redis` uses `r.flushdb()` to clear cache and rate-limit keys
+
+**Definition of Done:** ✅ Request thứ 11 đến `POST /shorten` trong 1 phút → 429.
 
 ---
 

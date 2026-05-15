@@ -37,3 +37,26 @@ async def test_shorten_invalid_url_returns_422(client: AsyncClient) -> None:
 async def test_shorten_missing_scheme_returns_422(client: AsyncClient) -> None:
     resp = await client.post("/api/v1/shorten", json={"url": "example.com/path"})
     assert resp.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_shorten_rate_limit_returns_429_with_retry_after(client: AsyncClient) -> None:
+    headers = {"X-Forwarded-For": "198.51.100.10"}
+
+    for index in range(10):
+        resp = await client.post(
+            "/api/v1/shorten",
+            json={"url": f"https://example.com/rate-limit-{index}"},
+            headers=headers,
+        )
+        assert resp.status_code == 201
+
+    resp = await client.post(
+        "/api/v1/shorten",
+        json={"url": "https://example.com/rate-limit-11"},
+        headers=headers,
+    )
+
+    assert resp.status_code == 429
+    assert resp.headers["retry-after"].isdigit()
+    assert resp.json()["error"] == "RATE_LIMIT_EXCEEDED"

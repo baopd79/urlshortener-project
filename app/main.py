@@ -3,6 +3,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy import text
 
 from app.api.v1 import redirect as redirect_module
@@ -11,6 +12,7 @@ from app.core.config import settings
 from app.core.database import AsyncSessionLocal, engine
 from app.core.exceptions import AppException, app_exception_handler
 from app.core.redis import connect_redis, disconnect_redis, get_redis
+from app.middleware.rate_limit import limiter, rate_limit_exceeded_handler
 
 logging.basicConfig(level=settings.log_level)
 
@@ -34,6 +36,8 @@ app = FastAPI(
 )
 
 app.add_exception_handler(AppException, app_exception_handler)  # type: ignore[arg-type]
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
 # Specific routes trước — redirect router cuối cùng vì /{short_code} là catch-all
 app.include_router(v1_router, prefix="/api/v1")

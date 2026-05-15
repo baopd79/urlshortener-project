@@ -1,7 +1,8 @@
-from fastapi import APIRouter, BackgroundTasks, Request, status
+from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.core.deps import AnalyticsServiceDep, ShortenerServiceDep
+from app.middleware.rate_limit import limiter
 
 router = APIRouter(tags=["redirect"])
 
@@ -14,9 +15,11 @@ def _client_ip(request: Request) -> str | None:
 
 
 @router.get("/{short_code}")
+@limiter.limit("60/minute")
 async def redirect_url(
     short_code: str,
     request: Request,
+    response: Response,
     background_tasks: BackgroundTasks,
     service: ShortenerServiceDep,
     analytics: AnalyticsServiceDep,

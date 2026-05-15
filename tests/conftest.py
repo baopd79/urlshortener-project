@@ -61,12 +61,11 @@ async def setup_redis():
 
 @pytest_asyncio.fixture(autouse=True)
 async def clean_redis():
-    """Delete url:* keys between tests."""
-    yield
+    """Clear cache and rate-limit keys between tests."""
     r = get_redis()
-    keys = await r.keys("url:*")
-    if keys:
-        await r.delete(*keys)
+    await r.flushdb()
+    yield
+    await r.flushdb()
 
 
 @pytest.fixture
