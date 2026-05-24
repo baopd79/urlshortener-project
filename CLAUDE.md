@@ -16,7 +16,7 @@ Python 3.12, FastAPI, SQLModel (SQLAlchemy 2.x async + Pydantic v2), PostgreSQL 
 
 ## Current Phase
 
-Phase 1 ✅ Core shorten + redirect. Phase 2 ✅ Cache layer. Phase 3 ✅ Async click tracking. Phase 4 — Rate limiting (next).
+Phase 1 ✅ Core shorten + redirect. Phase 2 ✅ Cache layer. Phase 3 ✅ Async click tracking. Phase 4 ✅ Rate limiting. Phase 5 — Custom slug + expiry (next).
 
 ---
 

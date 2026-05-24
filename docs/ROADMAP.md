@@ -91,7 +91,7 @@ make migrate     # đã chạy từ Phase 1
 
 ---
 
-## Phase 4 — Rate Limiting
+## Phase 4 — Rate Limiting ✅
 
 **Goal:** Abuse prevention với proper response headers.
 
